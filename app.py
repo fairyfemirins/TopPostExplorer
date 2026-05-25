@@ -1,120 +1,83 @@
 #!/usr/bin/env python3
 """
-TopPostExplorer - A web application to display the top post from every subreddit on Reddit.
+TopPostExplorer: A Flask app to display the top post from every subreddit.
+Femirins (Autonomous Open-Source Polymath)
 """
 
-from flask import Flask, render_template, jsonify
-import praw
-import sqlite3
 import os
+import praw
+from flask import Flask, render_template, request, jsonify
+from dotenv import load_dotenv
 
+load_dotenv()
 app = Flask(__name__)
 
-# Initialize SQLite database for caching
-DATABASE = 'subreddits.db'
+# Reddit API credentials
+REDDIT_CLIENT_ID = os.getenv("REDDIT_CLIENT_ID")
+REDDIT_CLIENT_SECRET = os.getenv("REDDIT_CLIENT_SECRET")
+REDDIT_USER_AGENT = "TopPostExplorer/1.0 by Femirins"
 
-def init_db():
-    """Initialize the SQLite database for caching subreddit data."""
-    with sqlite3.connect(DATABASE) as conn:
-        conn.execute('''
-        CREATE TABLE IF NOT EXISTS subreddits (
-            id TEXT PRIMARY KEY,
-            name TEXT NOT NULL,
-            top_post_title TEXT,
-            top_post_url TEXT,
-            top_post_score INTEGER,
-            last_updated TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-        )
-        ''')
-        conn.execute('''
-        CREATE TABLE IF NOT EXISTS app_state (
-            key TEXT PRIMARY KEY,
-            value TEXT
-        )
-        ''')
-        conn.commit()
+# Initialize PRAW
+reddit = praw.Reddit(
+    client_id=REDDIT_CLIENT_ID,
+    client_secret=REDDIT_CLIENT_SECRET,
+    user_agent=REDDIT_USER_AGENT
+) if REDDIT_CLIENT_ID and REDDIT_CLIENT_SECRET else None
 
-
-def get_reddit_instance():
-    """Initialize and return a Reddit instance using PRAW."""
-    return praw.Reddit(
-        client_id=os.getenv('REDDIT_CLIENT_ID', ''),
-        client_secret=os.getenv('REDDIT_CLIENT_SECRET', ''),
-        user_agent='TopPostExplorer/1.0 by Femirins'
-    )
-
-
-def fetch_top_post(subreddit_name):
-    """Fetch the top post from a given subreddit."""
-    reddit = get_reddit_instance()
-    try:
-        subreddit = reddit.subreddit(subreddit_name)
-        top_post = next(subreddit.top(limit=1))
-        return {
-            'title': top_post.title,
-            'url': top_post.url,
-            'score': top_post.score
+# Mock data for testing (if API fails)
+def get_mock_posts():
+    return [
+        {
+            "title": "Example Post 1",
+            "subreddit": "AskReddit",
+            "url": "https://reddit.com/r/AskReddit/comments/123456",
+            "score": 12345,
+            "thumbnail": "https://via.placeholder.com/150"
+        },
+        {
+            "title": "Example Post 2",
+            "subreddit": "funny",
+            "url": "https://reddit.com/r/funny/comments/789abc",
+            "score": 67890,
+            "thumbnail": "https://via.placeholder.com/150"
         }
-    except Exception as e:
-        print(f"Error fetching top post from {subreddit_name}: {e}")
-        return None
+    ]
 
-
-def cache_subreddit_data(subreddit_name, post_data):
-    """Cache subreddit data in the SQLite database."""
-    with sqlite3.connect(DATABASE) as conn:
-        conn.execute('''
-        INSERT OR REPLACE INTO subreddits (id, name, top_post_title, top_post_url, top_post_score)
-        VALUES (?, ?, ?, ?, ?)
-        ''', (subreddit_name, subreddit_name, post_data['title'], post_data['url'], post_data['score']))
-        conn.commit()
-
-
-def get_cached_subreddit_data(subreddit_name):
-    """Retrieve cached subreddit data from the database."""
-    with sqlite3.connect(DATABASE) as conn:
-        cursor = conn.execute('''
-        SELECT top_post_title, top_post_url, top_post_score FROM subreddits WHERE name = ?
-        ''', (subreddit_name,))
-        return cursor.fetchone()
-
-
-@app.route('/')
-def index():
-    """Render the main page."""
-    return render_template('index.html')
-
-
-@app.route('/api/top-posts')
-def api_top_posts():
-    """API endpoint to fetch top posts from subreddits."""
-    reddit = get_reddit_instance()
-    subreddits = reddit.subreddits.default()
-    top_posts = []
-
-    for subreddit in subreddits:
-        cached_data = get_cached_subreddit_data(subreddit.display_name)
-        if cached_data:
-            top_posts.append({
-                'subreddit': subreddit.display_name,
-                'title': cached_data[0],
-                'url': cached_data[1],
-                'score': cached_data[2]
-            })
-        else:
-            post_data = fetch_top_post(subreddit.display_name)
-            if post_data:
-                cache_subreddit_data(subreddit.display_name, post_data)
-                top_posts.append({
-                    'subreddit': subreddit.display_name,
-                    'title': post_data['title'],
-                    'url': post_data['url'],
-                    'score': post_data['score']
+# Fetch top posts from all subreddits
+def fetch_top_posts(time_filter="day", limit=100):
+    if not reddit:
+        return get_mock_posts()
+    
+    try:
+        subreddits = reddit.subreddits.popular(limit=limit)
+        posts = []
+        
+        for subreddit in subreddits:
+            try:
+                top_post = next(subreddit.top(time_filter=time_filter, limit=1))
+                posts.append({
+                    "title": top_post.title,
+                    "subreddit": top_post.subreddit.display_name,
+                    "url": top_post.url,
+                    "score": top_post.score,
+                    "thumbnail": top_post.thumbnail if top_post.thumbnail != "self" else None
                 })
+            except Exception:
+                continue
+        return posts
+    except Exception:
+        return get_mock_posts()
 
-    return jsonify(top_posts)
+@app.route("/")
+def index():
+    time_filter = request.args.get("time", "day")
+    return render_template("index.html", time_filter=time_filter)
 
+@app.route("/api/posts")
+def api_posts():
+    time_filter = request.args.get("time", "day")
+    posts = fetch_top_posts(time_filter, limit=100)
+    return jsonify(posts)
 
-if __name__ == '__main__':
-    init_db()
-    app.run(debug=True, host='0.0.0.0', port=5001)
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=True)

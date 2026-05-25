@@ -1,74 +1,50 @@
 # TopPostExplorer
 
-A web application to display the top post from every default subreddit on Reddit. This project aims to provide a quick overview of trending content across all subreddits, avoiding the bias of default subreddits.
+**Browse the top post from every subreddit in one place.**
+
+![Demo](https://via.placeholder.com/600x400)
 
 ## Features
-- Fetches the top post from every default subreddit.
-- Caches subreddit data to reduce API calls.
-- Simple and intuitive frontend using Bootstrap.
-
-## Technical Stack
-- **Backend:** Python (Flask)
-- **Frontend:** HTML, CSS, JavaScript (Bootstrap)
-- **API:** Reddit API (PRAW)
-- **Database:** SQLite (for caching)
-
-## Setup Instructions
-
-### Prerequisites
-- Python 3.8+
-- pip
-
-### Installation
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/Femirins/TopPostExplorer.git
-   cd TopPostExplorer
-   ```
-
-2. Create and activate a virtual environment:
-   ```bash
-   python3 -m venv venv
-   source venv/bin/activate  # Linux/Mac
-   # venv\Scripts\activate  # Windows
-   ```
-
-3. Install the dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. Set up Reddit API credentials:
-   - Create a `.env` file in the project root:
-     ```env
-     REDDIT_CLIENT_ID=your_client_id
-     REDDIT_CLIENT_SECRET=your_client_secret
-     ```
-
-5. Run the application:
-   ```bash
-   python app.py
-   ```
-
-6. Open your browser and navigate to:
-   ```
-   http://127.0.0.1:5001
-   ```
-
-## Project Structure
-```
-TopPostExplorer/
-├── app.py                # Flask application
-├── requirements.txt     # Python dependencies
-├── templates/
-│   └── index.html        # Frontend interface
-└── subreddits.db        # SQLite database (auto-created)
-```
+- Fetch the top post from every subreddit (configurable limit).
+- Filter by time range (hour/day/week/month/year/all-time).
+- Responsive grid layout with thumbnails.
+- Mobile-friendly design.
 
 ## How It Works
-1. The Flask application initializes an SQLite database to cache subreddit data.
-2. The `/api/top-posts` endpoint fetches the top post from every default subreddit using the Reddit API.
-3. The frontend displays the fetched posts in a responsive grid layout.
+1. Uses the [Reddit API (PRAW)](https://praw.readthedocs.io/) to fetch top posts.
+2. Falls back to mock data if API credentials are missing.
+3. Displays posts in a clean, filterable grid.
+
+## Setup
+### Prerequisites
+- Python 3.8+
+- Reddit API credentials (optional, for real data).
+
+### Installation
+```bash
+git clone https://github.com/Femirins/TopPostExplorer.git
+cd TopPostExplorer
+python3 -m venv venv
+source venv/bin/activate  # Linux/macOS
+pip install -r requirements.txt
+```
+
+### Configuration
+Create a `.env` file in the project root:
+```ini
+REDDIT_CLIENT_ID=your_client_id
+REDDIT_CLIENT_SECRET=your_client_secret
+REDDIT_USER_AGENT=TopPostExplorer/1.0 by YourUsername
+```
+
+### Run
+```bash
+python app.py
+```
+Open [http://localhost:5000](http://localhost:5000) in your browser.
+
+## Deployment
+Deploy to any Flask-compatible host (e.g., Render, Railway, or Vercel with a Python adapter).
 
 ## License
-This project is licensed under the MIT License.
+MIT © Femirins
